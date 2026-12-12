@@ -7,6 +7,8 @@ import {
   Routes,
   Route,
   Navigate,
+  useLocation,
+  useNavigate,
 } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -16,10 +18,7 @@ import {
   RefreshCw,
   Eye,
   X,
-  Clock,
-  CheckCircle,
-  XCircle,
-  ClipboardList,
+  
   ChevronLeft,
   ChevronRight,
   Save,
@@ -594,8 +593,15 @@ function AdminLogin() {
   );
 }
 
+
 // ADMIN DASHBOARD
 function AdminDashboard() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const isApplicationsPage =
+    location.pathname === "/admin/applications";
+
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -609,12 +615,12 @@ function AdminDashboard() {
   const token = localStorage.getItem("adminToken");
 
   const adminDetails = (() => {
-  try {
-    return JSON.parse(localStorage.getItem("adminDetails") || "{}");
-  } catch {
-    return {};
-  }
-})();
+    try {
+      return JSON.parse(localStorage.getItem("adminDetails") || "{}");
+    } catch {
+      return {};
+    }
+  })();
 
   // FETCH APPLICATIONS
   const fetchApplications = useCallback(async () => {
@@ -638,20 +644,26 @@ function AdminDashboard() {
         return;
       }
 
-      setError(err.response?.data?.message || "Unable to load applications.");
+      setError(
+        err.response?.data?.message || "Unable to load applications."
+      );
     } finally {
       setLoading(false);
     }
   }, [token]);
 
   useEffect(() => {
-    if (!token) {
-      window.location.href = "/admin/login";
-      return;
-    }
+  if (!token) {
+    navigate("/admin/login");
+    return;
+  }
 
-    Promise.resolve().then(() => fetchApplications());
-  }, [token, fetchApplications]);
+  const timeoutId = window.setTimeout(() => {
+    fetchApplications();
+  }, 0);
+
+  return () => window.clearTimeout(timeoutId);
+}, [token, fetchApplications, navigate]);
 
   // UPDATE STATUS
   const updateStatus = async (id, status) => {
@@ -680,7 +692,10 @@ function AdminDashboard() {
           : previous
       );
     } catch (err) {
-      alert(err.response?.data?.message || "Unable to update application status.");
+      alert(
+        err.response?.data?.message ||
+        "Unable to update application status."
+      );
     }
   };
 
@@ -745,17 +760,22 @@ function AdminDashboard() {
       application.department?.toLowerCase().includes(searchValue);
 
     const matchesStatus =
-      statusFilter === "All" || application.status === statusFilter;
+      statusFilter === "All" ||
+      application.status === statusFilter;
 
     return matchesSearch && matchesStatus;
   });
 
   // PAGINATION
   const itemsPerPage = 6;
-  const totalPages = Math.max(1, Math.ceil(filteredApplications.length / itemsPerPage));
-  const safePage = Math.min(currentPage, totalPages);
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredApplications.length / itemsPerPage)
+  );
 
+  const safePage = Math.min(currentPage, totalPages);
   const startIndex = (safePage - 1) * itemsPerPage;
+
   const paginatedApplications = filteredApplications.slice(
     startIndex,
     startIndex + itemsPerPage
@@ -763,14 +783,25 @@ function AdminDashboard() {
 
   // DASHBOARD COUNTS
   const total = applications.length;
-  const pending = applications.filter((app) => app.status === "Pending").length;
-  const shortlisted = applications.filter((app) => app.status === "Shortlisted").length;
-  const rejected = applications.filter((app) => app.status === "Rejected").length;
+
+  const pending = applications.filter(
+    (app) => app.status === "Pending"
+  ).length;
+
+  const shortlisted = applications.filter(
+    (app) => app.status === "Shortlisted"
+  ).length;
+
+  const rejected = applications.filter(
+    (app) => app.status === "Rejected"
+  ).length;
 
   return (
     <div className="admin-dashboard">
+
       {/* SIDEBAR */}
       <aside className="admin-sidebar">
+
         <div className="admin-sidebar-brand">
           <img src="/cb-kare-logo.png" alt="CB KARE Logo" />
           <span>CB <b>KARE</b></span>
@@ -779,21 +810,44 @@ function AdminDashboard() {
         <p className="admin-menu-label">MAIN MENU</p>
 
         <nav className="admin-sidebar-menu">
-          <a href="#dashboard" className="admin-nav-link active">
+
+          <a
+            href="/admin/dashboard"
+            className={`admin-nav-link ${
+              !isApplicationsPage ? "active" : ""
+            }`}
+            onClick={(event) => {
+              event.preventDefault();
+              navigate("/admin/dashboard");
+            }}
+          >
             <LayoutDashboard size={19} />
             <span>Dashboard</span>
           </a>
 
-          <a href="#applications" className="admin-nav-link">
+          <a
+            href="/admin/applications"
+            className={`admin-nav-link ${
+              isApplicationsPage ? "active" : ""
+            }`}
+            onClick={(event) => {
+              event.preventDefault();
+              navigate("/admin/applications");
+            }}
+          >
             <FileText size={19} />
             <span>Applications</span>
           </a>
+
         </nav>
 
         <div className="admin-sidebar-bottom">
+
           <div className="admin-profile">
             <div className="admin-avatar">
-              {(adminDetails.name || "A").charAt(0).toUpperCase()}
+              {(adminDetails.name || "A")
+                .charAt(0)
+                .toUpperCase()}
             </div>
 
             <div>
@@ -802,21 +856,38 @@ function AdminDashboard() {
             </div>
           </div>
 
-          <button className="admin-logout-button" onClick={logout}>
+          <button
+            className="admin-logout-button"
+            onClick={logout}
+          >
             <LogOut size={18} />
             Logout
           </button>
+
         </div>
       </aside>
 
       {/* MAIN CONTENT */}
-      <main className="admin-dashboard-main" id="dashboard">
+      <main className="admin-dashboard-main">
+
+        {/* HEADER */}
         <header className="admin-dashboard-header">
+
           <div>
-            <p className="admin-dashboard-label">OVERVIEW</p>
-            <h1>Admin Dashboard</h1>
+            <p className="admin-dashboard-label">
+              {isApplicationsPage ? "RECRUITMENT" : "OVERVIEW"}
+            </p>
+
+            <h1>
+              {isApplicationsPage
+                ? "Student Applications"
+                : "Admin Dashboard"}
+            </h1>
+
             <p className="admin-welcome-text">
-              Welcome back, {adminDetails.name || "Admin"}!
+              {isApplicationsPage
+                ? "Review and manage student applications."
+                : `Welcome back, ${adminDetails.name || "Admin"}!`}
             </p>
           </div>
 
@@ -832,208 +903,308 @@ function AdminDashboard() {
             <RefreshCw size={16} />
             {loading ? "Refreshing..." : "Refresh"}
           </button>
+
         </header>
 
-        {/* STATISTICS */}
-        <section className="admin-stats-grid">
-          <div className="admin-stat-card total-card">
-            <div className="admin-stat-top">
-              <span>Total Applications</span>
-              <div className="admin-stat-icon">
-                <ClipboardList size={21} />
+        {/* DASHBOARD STATISTICS */}
+
+
+{/* DASHBOARD STATISTICS */}
+{!isApplicationsPage && (
+  <section className="dashboard-stats-grid">
+    <div className="dashboard-stat-card">
+      <div className="dashboard-stat-icon total-icon">📋</div>
+      <div>
+        <p>Total Applications</p>
+        <h2>{total}</h2>
+      </div>
+    </div>
+
+    <div className="dashboard-stat-card">
+      <div className="dashboard-stat-icon pending-icon">⏳</div>
+      <div>
+        <p>Pending</p>
+        <h2>{pending}</h2>
+      </div>
+    </div>
+
+    <div className="dashboard-stat-card">
+      <div className="dashboard-stat-icon shortlisted-icon">✓</div>
+      <div>
+        <p>Shortlisted</p>
+        <h2>{shortlisted}</h2>
+      </div>
+    </div>
+
+    <div className="dashboard-stat-card">
+      <div className="dashboard-stat-icon rejected-icon">✕</div>
+      <div>
+        <p>Rejected</p>
+        <h2>{rejected}</h2>
+      </div>
+    </div>
+  </section>
+)}
+
+        
+{/* RECENT APPLICATIONS - DASHBOARD ONLY */}
+{!isApplicationsPage && (
+  <section className="recent-applications-section">
+    <div className="recent-applications-header">
+      <div>
+        <h2>Recent Applications</h2>
+        <p>Latest student applications received</p>
+      </div>
+
+      <button
+        className="view-all-btn"
+        onClick={() => navigate("/admin/applications")}
+      >
+        View All <span>→</span>
+      </button>
+    </div>
+
+    <div className="recent-applications-list">
+      {loading ? (
+        <p className="recent-empty">Loading applications...</p>
+      ) : applications.length === 0 ? (
+        <p className="recent-empty">No applications received yet.</p>
+      ) : (
+        applications.slice(0, 5).map((application) => (
+          <div
+            className="recent-application-row"
+            key={application._id}
+          >
+            <div className="recent-student-info">
+              <div className="recent-student-avatar">
+                {application.fullName?.charAt(0)?.toUpperCase() || "S"}
+              </div>
+
+              <div>
+                <h3>{application.fullName}</h3>
+                <p>{application.registerNumber}</p>
               </div>
             </div>
-            <h2>{total}</h2>
-            <p>All submitted applications</p>
-          </div>
 
-          <div className="admin-stat-card pending-card">
-            <div className="admin-stat-top">
-              <span>Pending</span>
-              <div className="admin-stat-icon">
-                <Clock size={21} />
-              </div>
-            </div>
-            <h2>{pending}</h2>
-            <p>Awaiting review</p>
-          </div>
-
-          <div className="admin-stat-card shortlisted-card">
-            <div className="admin-stat-top">
-              <span>Shortlisted</span>
-              <div className="admin-stat-icon">
-                <CheckCircle size={21} />
-              </div>
-            </div>
-            <h2>{shortlisted}</h2>
-            <p>Selected candidates</p>
-          </div>
-
-          <div className="admin-stat-card rejected-card">
-            <div className="admin-stat-top">
-              <span>Rejected</span>
-              <div className="admin-stat-icon">
-                <XCircle size={21} />
-              </div>
-            </div>
-            <h2>{rejected}</h2>
-            <p>Not selected</p>
-          </div>
-        </section>
-
-        {/* APPLICATIONS */}
-        <section className="admin-applications-section" id="applications">
-          <div className="admin-applications-heading">
-            <div>
-              <p className="admin-dashboard-label">RECRUITMENT</p>
-              <h2>Student Applications</h2>
+            <div className="recent-role-info">
+              <span>{application.primaryRole || "Not specified"}</span>
+              <small>
+                {application.department} · {application.year}
+              </small>
             </div>
 
-            <span className="application-count">
-              {filteredApplications.length} Applications
+            <span
+              className={`recent-status ${
+                application.status?.toLowerCase() || "pending"
+              }`}
+            >
+              {application.status || "Pending"}
             </span>
-          </div>
 
-          <div className="admin-table-controls">
-            <div className="admin-search-box">
-              <Search size={18} />
-              <input
-                type="text"
-                placeholder="Search name, register number or email..."
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setCurrentPage(1);
-                }}
-              />
-            </div>
-
-            <select
-              className="admin-filter-select"
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setCurrentPage(1);
+            <button
+              className="recent-view-btn"
+              onClick={() => {
+                navigate("/admin/applications");
               }}
             >
-              <option value="All">All Status</option>
-              <option value="Pending">Pending</option>
-              <option value="Shortlisted">Shortlisted</option>
-              <option value="Rejected">Rejected</option>
-            </select>
+              View
+            </button>
           </div>
+        ))
+      )}
+    </div>
+  </section>
+)}
 
-          {loading ? (
-            <div className="admin-loading">
-              <RefreshCw size={22} />
-              <p>Loading applications...</p>
-            </div>
-          ) : error ? (
-            <p className="admin-error">{error}</p>
-          ) : filteredApplications.length === 0 ? (
-            <div className="admin-empty">
-              <FileText size={35} />
-              <h3>No applications found</h3>
-              <p>Applications matching your search will appear here.</p>
-            </div>
-          ) : (
-            <>
-              <div className="admin-table-wrapper">
-                <table className="admin-applications-table">
-                  <thead>
-                    <tr>
-                      <th>#</th>
-                      <th>Student</th>
-                      <th>Reg. Number</th>
-                      <th>Year</th>
-                      <th>Department</th>
-                      <th>Primary Role</th>
-                      <th>Status</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
 
-                  <tbody>
-                    {paginatedApplications.map((application, index) => (
-                      <tr key={application._id}>
-                        <td>{startIndex + index + 1}</td>
+        {/* APPLICATIONS PAGE */}
+        {isApplicationsPage && (
+          <section className="admin-applications-section">
 
-                        <td>
-                          <div className="admin-student-cell">
-                            <div className="admin-student-avatar">
-                              {(application.fullName || "S").charAt(0).toUpperCase()}
-                            </div>
-
-                            <div>
-                              <strong>{application.fullName}</strong>
-                              <span>{application.institutionalEmail}</span>
-                            </div>
-                          </div>
-                        </td>
-
-                        <td>{application.registerNumber}</td>
-                        <td>{application.year}</td>
-                        <td>{application.department}</td>
-                        <td>{application.primaryRole}</td>
-
-                        <td>
-                          <select
-                            className={`status-select ${application.status?.toLowerCase()}`}
-                            value={application.status}
-                            onChange={(e) =>
-                              updateStatus(application._id, e.target.value)
-                            }
-                          >
-                            <option value="Pending">Pending</option>
-                            <option value="Shortlisted">Shortlisted</option>
-                            <option value="Rejected">Rejected</option>
-                          </select>
-                        </td>
-
-                        <td>
-                          <button
-                            className="admin-view-button"
-                            onClick={() => openDetails(application)}
-                            title="View application details"
-                          >
-                            <Eye size={17} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            <div className="admin-applications-heading">
+              <div>
+                <p className="admin-dashboard-label">RECRUITMENT</p>
+                <h2>Student Applications</h2>
               </div>
 
-              {/* PAGINATION */}
-              <div className="admin-pagination">
+              <span className="application-count">
+                {filteredApplications.length} Applications
+              </span>
+            </div>
+
+            {/* SEARCH AND FILTER */}
+            <div className="admin-table-controls">
+
+              <div className="admin-search-box">
+                <Search size={18} />
+
+                <input
+                  type="text"
+                  placeholder="Search name, register number or email..."
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
+              </div>
+
+              <select
+                className="admin-filter-select"
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+              >
+                <option value="All">All Status</option>
+                <option value="Pending">Pending</option>
+                <option value="Shortlisted">Shortlisted</option>
+                <option value="Rejected">Rejected</option>
+              </select>
+
+            </div>
+
+            {/* APPLICATION DATA */}
+            {loading ? (
+              <div className="admin-loading">
+                <RefreshCw size={22} />
+                <p>Loading applications...</p>
+              </div>
+            ) : error ? (
+              <p className="admin-error">{error}</p>
+            ) : filteredApplications.length === 0 ? (
+              <div className="admin-empty">
+                <FileText size={35} />
+                <h3>No applications found</h3>
                 <p>
-                  Showing {startIndex + 1}-
-                  {Math.min(startIndex + itemsPerPage, filteredApplications.length)}
-                  {" "}of {filteredApplications.length} applications
+                  Applications matching your search will appear here.
                 </p>
-
-                <div className="admin-pagination-buttons">
-                  <button
-                    disabled={safePage === 1}
-                    onClick={() => setCurrentPage(safePage - 1)}
-                  >
-                    <ChevronLeft size={17} />
-                  </button>
-
-                  <span>{safePage} / {totalPages}</span>
-
-                  <button
-                    disabled={safePage === totalPages}
-                    onClick={() => setCurrentPage(safePage + 1)}
-                  >
-                    <ChevronRight size={17} />
-                  </button>
-                </div>
               </div>
-            </>
-          )}
-        </section>
+            ) : (
+              <>
+
+                <div className="admin-table-wrapper">
+                  <table className="admin-applications-table">
+
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>Student</th>
+                        <th>Reg. Number</th>
+                        <th>Year</th>
+                        <th>Department</th>
+                        <th>Primary Role</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {paginatedApplications.map((application, index) => (
+                        <tr key={application._id}>
+
+                          <td>{startIndex + index + 1}</td>
+
+                          <td>
+                            <div className="admin-student-cell">
+
+                              <div className="admin-student-avatar">
+                                {(application.fullName || "S")
+                                  .charAt(0)
+                                  .toUpperCase()}
+                              </div>
+
+                              <div>
+                                <strong>{application.fullName}</strong>
+                                <span>
+                                  {application.institutionalEmail}
+                                </span>
+                              </div>
+
+                            </div>
+                          </td>
+
+                          <td>{application.registerNumber}</td>
+                          <td>{application.year}</td>
+                          <td>{application.department}</td>
+                          <td>{application.primaryRole}</td>
+
+                          <td>
+                            <select
+                              className={`status-select ${application.status?.toLowerCase()}`}
+                              value={application.status}
+                              onChange={(e) =>
+                                updateStatus(
+                                  application._id,
+                                  e.target.value
+                                )
+                              }
+                            >
+                              <option value="Pending">Pending</option>
+                              <option value="Shortlisted">Shortlisted</option>
+                              <option value="Rejected">Rejected</option>
+                            </select>
+                          </td>
+
+                          <td>
+                            <button
+                              className="admin-view-button"
+                              onClick={() => openDetails(application)}
+                              title="View application details"
+                            >
+                              <Eye size={17} />
+                            </button>
+                          </td>
+
+                        </tr>
+                      ))}
+                    </tbody>
+
+                  </table>
+                </div>
+
+                {/* PAGINATION */}
+                <div className="admin-pagination">
+
+                  <p>
+                    Showing {startIndex + 1}-
+                    {Math.min(
+                      startIndex + itemsPerPage,
+                      filteredApplications.length
+                    )}
+                    {" "}of {filteredApplications.length} applications
+                  </p>
+
+                  <div className="admin-pagination-buttons">
+
+                    <button
+                      disabled={safePage === 1}
+                      onClick={() => setCurrentPage(safePage - 1)}
+                    >
+                      <ChevronLeft size={17} />
+                    </button>
+
+                    <span>
+                      {safePage} / {totalPages}
+                    </span>
+
+                    <button
+                      disabled={safePage === totalPages}
+                      onClick={() => setCurrentPage(safePage + 1)}
+                    >
+                      <ChevronRight size={17} />
+                    </button>
+
+                  </div>
+                </div>
+
+              </>
+            )}
+
+          </section>
+        )}
+
       </main>
 
       {/* APPLICATION DETAILS MODAL */}
@@ -1046,53 +1217,77 @@ function AdminDashboard() {
             }
           }}
         >
+
           <div className="admin-details-modal">
+
+            {/* MODAL HEADER */}
             <div className="admin-modal-header">
+
               <div>
-                <p className="admin-dashboard-label">APPLICATION DETAILS</p>
+                <p className="admin-dashboard-label">
+                  APPLICATION DETAILS
+                </p>
                 <h2>Student Profile</h2>
               </div>
 
               <button
                 className="admin-modal-close"
                 onClick={() => setSelectedApplication(null)}
+                aria-label="Close application details"
               >
                 <X size={21} />
               </button>
+
             </div>
 
+            {/* STUDENT PROFILE */}
             <div className="admin-modal-student">
+
               <div className="admin-modal-avatar">
-                {(selectedApplication.fullName || "S").charAt(0).toUpperCase()}
+                {(selectedApplication.fullName || "S")
+                  .charAt(0)
+                  .toUpperCase()}
               </div>
 
-              <div>
+              <div className="admin-modal-student-info">
                 <h3>{selectedApplication.fullName}</h3>
-                <p>{selectedApplication.registerNumber}</p>
+                <p>
+                  Register No: {selectedApplication.registerNumber}
+                </p>
               </div>
 
               <select
                 className={`status-select ${selectedApplication.status?.toLowerCase()}`}
                 value={selectedApplication.status}
                 onChange={(e) =>
-                  updateStatus(selectedApplication._id, e.target.value)
+                  updateStatus(
+                    selectedApplication._id,
+                    e.target.value
+                  )
                 }
               >
                 <option value="Pending">Pending</option>
                 <option value="Shortlisted">Shortlisted</option>
                 <option value="Rejected">Rejected</option>
               </select>
+
             </div>
 
+            {/* PERSONAL AND ACADEMIC DETAILS */}
             <div className="admin-details-grid">
+
               <div className="admin-detail-block">
                 <span><Mail size={15} /> Email Address</span>
-                <p>{selectedApplication.institutionalEmail || "Not provided"}</p>
+                <p>
+                  {selectedApplication.institutionalEmail || "Not provided"}
+                </p>
               </div>
 
               <div className="admin-detail-block">
                 <span><Phone size={15} /> Phone Number</span>
-                <p>{selectedApplication.phoneNumber || "Not provided"}</p>
+                <p>
+                  {selectedApplication.phoneNumber || "Not provided"}
+                </p>
               </div>
 
               <div className="admin-detail-block">
@@ -1104,7 +1299,9 @@ function AdminDashboard() {
                 <span><CalendarDays size={15} /> Applied On</span>
                 <p>
                   {selectedApplication.createdAt
-                    ? new Date(selectedApplication.createdAt).toLocaleDateString("en-IN")
+                    ? new Date(
+                        selectedApplication.createdAt
+                      ).toLocaleDateString("en-IN")
                     : "Not available"}
                 </p>
               </div>
@@ -1128,10 +1325,13 @@ function AdminDashboard() {
                 <span>Secondary Role</span>
                 <p>{selectedApplication.secondaryRole || "Not selected"}</p>
               </div>
+
             </div>
 
-            <div className="admin-detail-full">
+            {/* SELECTED DOMAINS */}
+            <div className="admin-detail-full admin-domains-section">
               <h4>Selected Domains</h4>
+
               <div className="admin-domain-list">
                 {(selectedApplication.domains || []).map((domain) => (
                   <span key={domain}>{domain}</span>
@@ -1139,43 +1339,65 @@ function AdminDashboard() {
               </div>
             </div>
 
-            <div className="admin-detail-full">
+            {/* SKILLS */}
+            <div className="admin-detail-full admin-skills-section">
               <h4>Skills / Tools</h4>
-              <p>{selectedApplication.skills || "Not provided"}</p>
+              <p>
+                {selectedApplication.skills || "Not provided"}
+              </p>
             </div>
 
-            <div className="admin-detail-full">
+            {/* PORTFOLIO */}
+            <div className="admin-detail-full admin-portfolio-section">
               <h4>Projects / Portfolio Links</h4>
+
               {selectedApplication.portfolioUrl ? (
                 <div className="admin-portfolio-links">
-                  {selectedApplication.portfolioUrl.split(/[,\n]+/).map((link) => {
-                    const cleanLink = link.trim();
+                  {selectedApplication.portfolioUrl
+                    .split(/[,\n]+/)
+                    .map((link) => {
+                      const cleanLink = link.trim();
 
-                    return cleanLink ? (
-                      <a
-                        key={cleanLink}
-                        href={cleanLink}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {cleanLink}
-                        <ExternalLink size={14} />
-                      </a>
-                    ) : null;
-                  })}
+                      return cleanLink ? (
+                        <a
+                          key={cleanLink}
+                          href={cleanLink}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {cleanLink}
+                          <ExternalLink size={14} />
+                        </a>
+                      ) : null;
+                    })}
                 </div>
               ) : (
                 <p>Not provided</p>
               )}
             </div>
 
-            <div className="admin-detail-full">
-              <h4>Why do you want to join Coding Blocks KARE?</h4>
-              <p>{selectedApplication.reason || "Not provided"}</p>
+            {/* REASON */}
+            <div className="admin-detail-full admin-reason-section">
+              <h4>
+                Why do you want to join Coding Blocks KARE?
+              </h4>
+              <p>
+                {selectedApplication.reason || "Not provided"}
+              </p>
             </div>
 
+            {/* ADMIN NOTES */}
             <div className="admin-notes-section">
-              <h4>Admin Notes</h4>
+
+              <div className="admin-notes-heading">
+                <div>
+                  <h4>Admin Notes</h4>
+                  <p>Private notes for recruitment review</p>
+                </div>
+
+                <Save size={19} />
+              </div>
+
               <textarea
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
@@ -1192,10 +1414,13 @@ function AdminDashboard() {
                 <Save size={16} />
                 {savingNote ? "Saving..." : "Save Note"}
               </button>
+
             </div>
+
           </div>
         </div>
       )}
+
     </div>
   );
 }
@@ -1205,9 +1430,23 @@ function App() {
   return (
     <Routes>
       <Route path="/" element={<StudentPortal />} />
+
       <Route path="/admin/login" element={<AdminLogin />} />
-      <Route path="/admin/dashboard" element={<AdminDashboard />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+
+      <Route
+        path="/admin/dashboard"
+        element={<AdminDashboard />}
+      />
+
+      <Route
+        path="/admin/applications"
+        element={<AdminDashboard />}
+      />
+
+      <Route
+        path="*"
+        element={<Navigate to="/" replace />}
+      />
     </Routes>
   );
 }

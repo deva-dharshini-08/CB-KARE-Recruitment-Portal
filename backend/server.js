@@ -1,4 +1,3 @@
-
 const path = require("path");
 const express = require("express");
 const cors = require("cors");
@@ -13,13 +12,27 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
+
+// Ensure MongoDB connection is ready for serverless invocations
+app.use("/api", async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch {
+    res.status(500).json({
+      success: false,
+      message: "Database connection failed.",
+    });
+  }
+});
+
 app.use("/api/applications", applicationRoutes);
 app.use("/api/auth", authRoutes);
 
-app.get("/", (req, res) => {
+app.get(["/", "/api"], (req, res) => {
   res.json({
     success: true,
-    message: "CB-KARE Recruitment Portal API is running!"
+    message: "CB-KARE Recruitment Portal API is running!",
   });
 });
 
@@ -38,4 +51,8 @@ const startServer = async () => {
   }
 };
 
-startServer();
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = app;

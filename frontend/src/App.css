@@ -37,6 +37,15 @@
   padding: 58px 0;
 }
 
+#home,
+#about,
+#benefits,
+#positions,
+#eligibility,
+#apply {
+  scroll-margin-top: 96px;
+}
+
 .reveal-section {
   opacity: 0;
   transform: translateY(18px);
@@ -1740,6 +1749,15 @@ textarea:focus-visible {
 /* MOBILE */
 
 @media (max-width: 760px) {
+  #home,
+  #about,
+  #benefits,
+  #positions,
+  #eligibility,
+  #apply {
+    scroll-margin-top: 132px;
+  }
+
   .navbar {
     padding: 14px 20px;
     flex-wrap: wrap;
